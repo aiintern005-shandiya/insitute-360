@@ -1,6 +1,66 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <style>
+body {
+    background: radial-gradient(circle at 70% 10%, #2a1245 0%, #08060e 55%) !important;
+}
+
+.glow {
+    animation: floaty 3s ease-in-out infinite;
+}
+
+@keyframes floaty {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+.input-box:focus-within {
+    border-color: #a855f7 !important;
+    box-shadow: 0 0 25px #a855f755 !important;
+}
+
+.send-btn:hover {
+    transform: scale(1.08);
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #59367b;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+</style>
+     <style>
+.message {
+    animation: slideUp 0.35s ease;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.message.bot {
+    box-shadow: 0 4px 20px #8b5cf622;
+}
+
+.message.user {
+    background: linear-gradient(135deg, #7c3aed, #55218a);
+}
+</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -534,11 +594,14 @@ body {
 
 <script>
 
+// ====== API SETTINGS (இங்க மட்டும் மாத்தினா போதும்) ======
+const API_URL = "/chat";
+
 let chats = JSON.parse(localStorage.getItem("instituteChats") || "[]");
 let currentChat = null;
 
 function saveChats() {
-    localStorage.setItem("instituteChats",JSON.stringify(chats));
+    localStorage.setItem("instituteChats", JSON.stringify(chats));
 }
 
 function newChat() {
@@ -565,25 +628,23 @@ function useSuggestion(text) {
 }
 
 function handleEnter(event) {
-    if(event.key === "Enter") {
+    if (event.key === "Enter") {
         sendMessage();
     }
 }
 
-function sendMessage() {
-
+async function sendMessage() {
     let input = document.getElementById("userMessage");
     let message = input.value.trim();
 
-    if(message === "") return;
+    if (message === "") return;
 
-    if(currentChat === null) {
+    if (currentChat === null) {
         currentChat = {
             id: Date.now(),
             title: message,
             messages: []
         };
-
         chats.unshift(currentChat);
     }
 
@@ -593,22 +654,38 @@ function sendMessage() {
     });
 
     input.value = "";
-
     renderMessages();
     saveChats();
     renderHistory();
 
-    setTimeout(function() {
+    try {
+        const response = await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: message })
+        });
+
+        if (!response.ok) {
+            throw new Error("Server error: " + response.status);
+        }
+
+        const data = await response.json();
+        console.log("API response:", data);
 
         currentChat.messages.push({
             sender: "bot",
-            text: "Welcome to Institute 360 AI! Your message has been received. Connect a real AI API to receive intelligent answers to your questions."
+            text: data.reply || data.answer || data.response || data.message || JSON.stringify(data)
         });
+    } catch (error) {
+        console.error("API error:", error);
+        currentChat.messages.push({
+            sender: "bot",
+            text: "Backend connection failed. Please check the API server."
+        });
+    }
 
-        saveChats();
-        renderMessages();
-
-    },500);
+    saveChats();
+    renderMessages();
 }
 
 function renderMessages() {
@@ -640,7 +717,7 @@ function renderHistory() {
     let history = document.getElementById("history");
     history.innerHTML = "";
 
-    if(chats.length === 0) {
+    if (chats.length === 0) {
         history.innerHTML =
         '<p style="color:#806d91;font-size:12px;padding:10px">Your chats will appear here.</p>';
         return;
@@ -666,11 +743,11 @@ function openChat(id) {
         return chat.id === id;
     });
 
-    if(!currentChat) return;
+    if (!currentChat) return;
 
     renderMessages();
 
-    if(window.innerWidth <= 700) {
+    if (window.innerWidth <= 700) {
         document.getElementById("sidebar").classList.remove("open");
     }
 }
